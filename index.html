@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown Quiz</title>
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    try {
+      const t = JSON.parse(localStorage.getItem('quiz-settings') || '{}').theme;
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">Q</span>
+      <h1>Markdown Quiz</h1>
+    </div>
+    <div class="header-actions">
+    <button id="open-share" class="icon-btn" type="button" aria-label="Open on your phone" title="Open on your phone">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+        <path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/>
+      </svg>
+    </button>
+    <button id="open-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/>
+        <circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>
+      </svg>
+    </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Home -->
+    <section id="home">
+      <div class="hero">
+        <h2>Turn notes into a quiz</h2>
+        <p class="muted">Upload a markdown file with questions and answers. Multiple choice, true/false and open-ended questions are supported.</p>
+      </div>
+
+      <label id="dropzone" class="dropzone">
+        <input id="file-input" class="visually-hidden" type="file" accept=".md,.markdown,.txt">
+        <span class="dz-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>
+          </svg>
+        </span>
+        <span><strong>Choose a file</strong> or drag it here</span>
+        <span class="muted small">.md, .markdown or .txt</span>
+      </label>
+
+      <div id="errors" class="errors" role="alert" hidden></div>
+
+      <div id="summary" class="card summary" hidden>
+        <div>
+          <p class="eyebrow">Ready</p>
+          <h2 id="summary-title"></h2>
+          <p id="summary-count" class="muted small"></p>
+        </div>
+        <button id="start" class="btn primary" type="button">Start quiz</button>
+      </div>
+
+      <details class="card format-help">
+        <summary>File format</summary>
+        <pre># Quiz title (optional)
+
+## Multiple choice question?
+- [ ] Wrong option
+- [x] Correct option
+- [ ] Wrong option
+
+## A true/false statement.
+Answer: false
+
+## An open-ended question?
+Answer: The model answer you grade yourself against.</pre>
+        <a href="sample-quiz.md" download>Download sample-quiz.md</a>
+      </details>
+    </section>
+
+    <!-- Quiz -->
+    <section id="quiz" hidden>
+      <div class="quiz-meta">
+        <span id="progress-text"></span>
+        <span id="timer" class="timer" hidden></span>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+
+      <form id="question-form" class="card" novalidate>
+        <fieldset id="question-fieldset">
+          <legend id="question-text" class="question"></legend>
+          <div id="answer-area"></div>
+        </fieldset>
+        <div id="feedback" class="feedback" aria-live="polite"></div>
+        <div id="actions" class="actions"></div>
+      </form>
+    </section>
+
+    <!-- Results -->
+    <section id="results" hidden>
+      <div class="card score-card">
+        <div id="score-ring" class="score-ring" aria-hidden="true"><span id="score-pct"></span></div>
+        <div>
+          <p id="score-message" class="score-message"></p>
+          <p id="score" class="muted"></p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="retake" class="btn primary" type="button">Retake quiz</button>
+        <button id="new-quiz" class="btn" type="button">New quiz</button>
+        <button id="export" class="btn" type="button">Export CSV</button>
+      </div>
+      <h2 class="section-title">Review</h2>
+      <ol id="review" class="review"></ol>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog">
+      <div class="dialog-head">
+        <h2 id="settings-title">Settings</h2>
+        <button class="icon-btn" value="close" aria-label="Close settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <label class="setting">Theme
+        <select name="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label class="setting">Shuffle questions <input class="switch" type="checkbox" role="switch" name="shuffleQuestions"></label>
+      <label class="setting">Shuffle options <input class="switch" type="checkbox" role="switch" name="shuffleOptions"></label>
+      <label class="setting">Instant feedback <input class="switch" type="checkbox" role="switch" name="instantFeedback"></label>
+      <label class="setting">Timer in minutes (0 = off) <input type="number" name="timerMinutes" min="0" max="600" step="1"></label>
+      <p class="muted small">Shuffle and timer changes apply from the next start.</p>
+      <button class="btn primary block">Done</button>
+    </form>
+  </dialog>
+
+  <dialog id="share" aria-labelledby="share-title">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2 id="share-title">Open on your phone</h2>
+        <button class="icon-btn" value="close" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="muted small">Scan the code with your phone's camera.</p>
+      <div id="qr" class="qr" role="img" aria-label="QR code with the link to this app"></div>
+      <p id="share-local" class="share-note small" hidden>This is a localhost address, so your phone can't open it. Scan from the deployed site instead.</p>
+      <div class="share-url-row">
+        <code id="share-url"></code>
+        <button id="copy-url" class="btn" type="button">Copy</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
